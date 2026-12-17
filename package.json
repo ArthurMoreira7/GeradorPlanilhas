@@ -1,0 +1,52 @@
+{
+  "name": "uniautos",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "vercel-build": "npm run db:migrar && next build",
+    "db:gerar": "drizzle-kit generate",
+    "db:migrar": "tsx scripts/migrar.ts",
+    "usuario:criar": "tsx scripts/criar-usuario.ts",
+    "lint": "eslint .",
+    "tipos": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "drizzle-orm": "^0.45.4",
+    "exceljs": "^4.4.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "exceljs": {
+      "uuid": "^11.1.1",
+      "unzipper": "^0.12.5",
+      "archiver": "^8.0.0",
+      "minimatch": "^11.0.15"
+    }
+  }
+}
