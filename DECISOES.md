@@ -109,7 +109,7 @@ As planilhas novas também podem ser importadas, então servem de cópia de segu
 - **Cabeçalhos de segurança:** HTTPS obrigatório (HSTS), proibição de o caixa ser embutido em outro site e de usar câmera, microfone e localização.
 - **Todos os usuários veem o mesmo caixa e têm as mesmas permissões.** É o caixa da empresa, não de cada pessoa. O banco registra quem criou cada lançamento.
 
-A senha antiga continua no histórico público do Git. Ela não é usada aqui e não deve ser reaproveitada em lugar nenhum.
+Os arquivos do sistema antigo, que tinham a senha escrita no código, foram apagados de todo o histórico do Git em dezembro de 2026. Quem copiou o repositório antes disso ainda pode ter a senha, então ela não deve ser reaproveitada em lugar nenhum.
 
 ## Interface
 
