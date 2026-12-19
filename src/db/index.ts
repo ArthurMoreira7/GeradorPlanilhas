@@ -4,8 +4,13 @@ import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import * as schema from "./schema";
 
+// Valores colados em painéis costumam vir com um Enter ou espaço no fim, e uma
+// quebra de linha no endereço derruba a conexão com "Invalid URL".
+const variavel = (nome: string) => process.env[nome]?.trim() || undefined;
+
 function conectar() {
-  const url = process.env.DATABASE_URL || "file:./dados/uniautos.db";
+  const url = variavel("DATABASE_URL") ?? "file:./dados/uniautos.db";
+  const authToken = variavel("DATABASE_AUTH_TOKEN");
 
   if (url.startsWith("file:")) {
     if (process.env.VERCEL) {
@@ -13,9 +18,18 @@ function conectar() {
       throw new Error("Configure DATABASE_URL e DATABASE_AUTH_TOKEN na Vercel.");
     }
     mkdirSync(dirname(url.slice("file:".length)), { recursive: true });
+  } else {
+    if (!/^(libsql|https?|wss?):\/\/[^\s/]+/.test(url)) {
+      throw new Error(
+        "DATABASE_URL não é um endereço válido. Ela deve ser parecida com libsql://seu-banco.turso.io, sem aspas nem espaços.",
+      );
+    }
+    if (!authToken && url.includes(".turso.io")) {
+      throw new Error("DATABASE_URL aponta para o Turso, mas DATABASE_AUTH_TOKEN está vazio.");
+    }
   }
 
-  const client = createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN });
+  const client = createClient({ url, authToken });
   return drizzle(client, { schema });
 }
 
