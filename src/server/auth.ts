@@ -14,7 +14,7 @@ export type ResultadoLogin =
   | { ok: true; token: string; expiraEm: Date }
   | { ok: false; motivo: "credenciais" | "bloqueado" };
 
-const hashDoToken = (token: string) => createHash("sha256").update(token).digest("hex");
+export const hashDoToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 // Comparado quando o login não existe, para a resposta demorar o mesmo tempo
 // e não revelar quais logins são reais.

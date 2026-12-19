@@ -80,9 +80,11 @@ A versão do `xlsx` publicada no npm parou na 0.18.5, que tem falhas de seguran�
 
 **O que se perde:** o ExcelJS recebe poucas atualizações e depende de versões antigas de outros pacotes. O `overrides` do `package.json` força versões corrigidas. Se o ExcelJS for atualizado, vale conferir se o `overrides` ainda é necessário.
 
-### Duas abas
+### Uma aba por mês
 
-**Lançamentos** é uma tabela limpa, com filtro e datas e números de verdade. **Resumo** traz os totais, por forma de pagamento e, na planilha do ano, por mês. Os totais são fórmulas: se um valor for corrigido no Excel, eles acompanham.
+**Resumo** traz os totais e a divisão por forma de pagamento; na planilha do ano, também uma linha por mês com o saldo de cada um. Cada mês tem a sua aba, com uma tabela limpa (filtro, datas e números de verdade) e, ao lado, os totais do mês. Tudo é fórmula, e o saldo anterior de cada mês puxa o saldo do mês anterior: se um valor for corrigido no Excel, os meses seguintes e o Resumo acompanham.
+
+Na planilha do ano, meses sem lançamento não ganham aba, para o arquivo não ter abas vazias; no Resumo eles aparecem zerados. A importação lê todas as abas de meses, então a planilha do ano também volta inteira para o sistema.
 
 A planilha sempre traz o período inteiro, mesmo com filtros ligados na tela. Um relatório incompleto por causa de um filtro esquecido seria um erro difícil de perceber.
 
@@ -91,7 +93,7 @@ A planilha sempre traz o período inteiro, mesmo com filtros ligados na tela. Um
 Os dados antigos estão no navegador, fora do alcance do servidor. O sistema antigo já tem o botão "Gerar Planilha", então esse arquivo virou a ponte. O teste usa uma planilha fictícia criada com a mesma biblioteca e o mesmo formato do sistema antigo.
 
 - **Importar duas vezes não duplica.** O sistema compara quantas vezes cada lançamento aparece. Duas lavagens iguais no mesmo dia continuam sendo duas.
-- **Linhas com problema não somem em silêncio.** A tela diz o número da linha e o motivo.
+- **Linhas com problema não somem em silêncio.** A tela diz o número da linha e o motivo e, quando o arquivo tem várias abas, o mês.
 - **Se um lançamento importado for editado**, importar o arquivo original de novo traz a versão antiga de volta como um lançamento a mais, porque os dois já não são iguais.
 
 As planilhas novas também podem ser importadas, então servem de cópia de segurança.
@@ -101,33 +103,39 @@ As planilhas novas também podem ser importadas, então servem de cópia de segu
 - **Senhas com scrypt**, que já vem no Node. É lento de propósito, para dificultar a tentativa em massa.
 - **Sessão no banco, com cookie `HttpOnly`.** O JavaScript da página não lê o cookie, e o banco guarda só o hash do token. Trocar a senha encerra as sessões abertas, o que seria difícil com JWT.
 - **Oito tentativas de login a cada 15 minutos**, por login e endereço IP. Contar só por login deixaria um estranho bloquear o acesso de propósito. O IP vem do cabeçalho `x-forwarded-for`, que a Vercel preenche. Em outra hospedagem, confira se o proxy faz o mesmo.
-- **Sem tela de cadastro.** Usuários são criados pelo terminal, porque ninguém de fora deve conseguir uma conta.
-- **Todos os usuários veem o mesmo caixa.** É o caixa da empresa, não de cada pessoa. O banco registra quem criou cada lançamento.
+- **Sem cadastro aberto.** O primeiro usuário é criado pelo terminal. Os outros são cadastrados na página Usuários, por quem já entrou. Um cadastro na tela de login deixaria qualquer pessoa na internet ver o caixa.
+- **Remover alguém tira o acesso na hora**, porque as sessões dessa pessoa são apagadas junto. Ninguém remove a si mesmo, então sempre sobra alguém que consegue entrar.
+- **Trocar a própria senha pede a senha atual.** As sessões nos outros aparelhos são encerradas; a do aparelho em uso continua.
+- **Cabeçalhos de segurança:** HTTPS obrigatório (HSTS), proibição de o caixa ser embutido em outro site e de usar câmera, microfone e localização.
+- **Todos os usuários veem o mesmo caixa e têm as mesmas permissões.** É o caixa da empresa, não de cada pessoa. O banco registra quem criou cada lançamento.
 
 A senha antiga continua no histórico público do Git. Ela não é usada aqui e não deve ser reaproveitada em lugar nenhum.
 
 ## Interface
 
-### A placa
+### O mundo da oficina
 
-O período aparece em uma placa de carro. "DEZ 2026" tem três letras e quatro números, como a placa brasileira tradicional, e "ANO 2026" também. A fonte Barlow foi inspirada em placas de carro e de estrada. É o único elemento decorativo; o resto é discreto.
+O período aparece em uma placa de carro. "DEZ 2026" tem três letras e quatro números, como a placa brasileira tradicional, e "ANO 2026" também. A fonte Barlow foi inspirada em placas de carro e de estrada.
 
-O laranja e o azul-acinzentado vieram do sistema antigo, para continuar familiar.
+O alto da página é asfalto, separado do resto por uma faixa tracejada amarela. O saldo em caixa aparece num hodômetro: cada dígito gira até o número certo ao abrir a página e quando um lançamento muda o saldo. É o único movimento que acontece sem a pessoa pedir, e quem pede ao sistema para reduzir animações não o vê.
+
+O amarelo de faixa de estrada só aparece no que se aperta para lançar e na página atual.
 
 ### Feita para quem usa todo dia
 
-- Letras e botões grandes, com palavras no lugar de ícones.
+- Letras e botões grandes, com palavras no lugar de ícones. A exceção são editar e excluir em cada lançamento, que se repetem em toda linha: viraram ícones com o nome escrito para leitores de tela e ao passar o mouse.
 - Receita e despesa têm cor e também sinal (+ e −), para não depender só da cor.
 - O valor aceita `1.234,56`, `1234,56` ou `80.50`.
 - Depois de salvar, a data, o tipo e o pagamento ficam preenchidos, porque é comum lançar vários parecidos.
 - Se o lançamento for de outro mês, a tela vai até ele, para não parecer que sumiu.
 - Se a internet cair ao salvar, o que foi digitado continua no formulário.
 - A busca ignora acentos: "oleo" encontra "Troca de óleo".
+- A lista é separada por dia ("Hoje", "Ontem", "quinta, 17/12"), com o total de cada dia.
 
 ## Testes
 
 - **Unidade:** dinheiro, datas, período e validação, onde um erro muda o saldo.
-- **Integração:** com um SQLite de verdade, não simulado. Cobre login, totais, importação e planilha.
+- **Integração:** com um SQLite de verdade, não simulado. Cobre login, usuários, totais, importação e planilhas do mês e do ano.
 - **Navegador:** o caminho completo, de entrar até baixar a planilha, na versão de produção.
 
 ## O que ficou de fora
@@ -135,5 +143,6 @@ O laranja e o azul-acinzentado vieram do sistema antigo, para continuar familiar
 - **Publicação na internet.** O projeto está preparado para Vercel e Turso, mas foi testado só com o banco local.
 - **Cópia de segurança automática.** Por enquanto, a planilha do ano cumpre esse papel.
 - **Desfazer exclusão.** Há uma confirmação antes, mas excluir é definitivo.
-- **Troca de senha pela tela.** É feita com `npm run usuario:criar`.
+- **Níveis de acesso.** Qualquer usuário cadastra e remove outros. Se só o dono deve fazer isso, o próximo passo é um papel de administrador.
+- **Recuperar senha esquecida pela tela.** Sem e-mail cadastrado, é feita com `npm run usuario:criar`.
 - **Gráficos, clientes e estoque.** O pedido era manter a mesma ideia; dá para crescer a partir daqui.

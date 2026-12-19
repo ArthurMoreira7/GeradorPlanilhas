@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { loadEnvFile } from "node:process";
 import { createInterface } from "node:readline";
 import { salvarUsuario } from "../src/server/auth";
-import { SENHA_MINIMA } from "../src/server/senha";
+import { avisosPorCampo, regrasCadastro, SENHA_MINIMA } from "../src/lib/usuario";
 
 if (existsSync(".env")) loadEnvFile(".env");
 
@@ -23,10 +23,12 @@ const senha =
   (await perguntar(`Senha (mínimo de ${SENHA_MINIMA} caracteres, aparece na tela): `));
 terminal.close();
 
-if (!nome.trim() || !login.trim() || senha.length < SENHA_MINIMA) {
-  console.error(`Preencha nome, login e uma senha de pelo menos ${SENHA_MINIMA} caracteres.`);
+// As mesmas regras da página Usuários.
+const lido = regrasCadastro.safeParse({ nome, login, senha, confirmacao: senha });
+if (!lido.success) {
+  for (const aviso of Object.values(avisosPorCampo(lido.error))) console.error(aviso);
   process.exit(1);
 }
 
-const resultado = await salvarUsuario(nome.trim(), login, senha);
+const resultado = await salvarUsuario(lido.data.nome, lido.data.login, lido.data.senha);
 console.log(resultado === "criado" ? "Usuário criado." : "Senha trocada. As sessões abertas foram encerradas.");

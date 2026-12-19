@@ -3,7 +3,7 @@ import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 const TAMANHO = 64;
 const CUSTO = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 
-export const SENHA_MINIMA = 8;
+export { SENHA_MINIMA } from "@/lib/usuario";
 
 function derivar(senha: string, sal: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {

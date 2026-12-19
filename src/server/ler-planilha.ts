@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { PAGAMENTOS, regrasLancamento, TIPOS, type DadosLancamento } from "@/lib/lancamento";
 
-export type LinhaIgnorada = { linha: number; motivo: string };
+export type LinhaIgnorada = { aba: string; linha: number; motivo: string };
 export type Leitura =
   | { ok: true; dados: DadosLancamento[]; ignoradas: LinhaIgnorada[] }
   | { ok: false; erro: string };
@@ -35,15 +35,20 @@ export async function lerPlanilha(arquivo: ArrayBuffer): Promise<Leitura> {
     return { ok: false, erro: "Não foi possível abrir o arquivo. Ele precisa ser uma planilha .xlsx." };
   }
 
+  // A planilha do ano tem uma aba por mês: todas as abas com as colunas certas entram.
+  const dados: DadosLancamento[] = [];
+  const ignoradas: LinhaIgnorada[] = [];
+  let achouAba = false;
+
   for (const folha of livro.worksheets) {
     const posicao = new Map<string, number>();
     folha.getRow(1).eachCell((celula, coluna) => {
-      posicao.set(simplificar(celula.text), coluna);
+      const nome = simplificar(celula.text);
+      if (!posicao.has(nome)) posicao.set(nome, coluna);
     });
     if (!COLUNAS.every((nome) => posicao.has(nome))) continue;
+    achouAba = true;
 
-    const dados: DadosLancamento[] = [];
-    const ignoradas: LinhaIgnorada[] = [];
     folha.eachRow((row, numero) => {
       if (numero === 1) return;
       const ler = (nome: (typeof COLUNAS)[number]) => conteudo(row.getCell(posicao.get(nome)!));
@@ -60,11 +65,11 @@ export async function lerPlanilha(arquivo: ArrayBuffer): Promise<Leitura> {
         pagamento: PAGAMENTOS.find((p) => p === pagamento),
       });
       if (linha.success) dados.push(linha.data);
-      else ignoradas.push({ linha: numero, motivo: linha.error.issues[0]?.message ?? "Linha inválida." });
+      else ignoradas.push({ aba: folha.name, linha: numero, motivo: linha.error.issues[0]?.message ?? "Linha inválida." });
     });
-    return { ok: true, dados, ignoradas };
   }
 
+  if (achouAba) return { ok: true, dados, ignoradas };
   return {
     ok: false,
     erro: "A planilha precisa ter as colunas Data, Descrição, Valor, Categoria e Pagamento na primeira linha.",

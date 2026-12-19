@@ -63,7 +63,7 @@ describe("planilha", () => {
   it("importa o arquivo do sistema antigo, sem duplicar na segunda vez", async () => {
     const leitura = await lerBuffer(await readFile("tests/fixtures/planilha-sistema-antigo.xlsx"));
     if (!leitura.ok) throw new Error(leitura.erro);
-    expect(leitura.ignoradas).toEqual([{ linha: 6, motivo: "Digite um valor como 150,00." }]);
+    expect(leitura.ignoradas).toEqual([{ aba: "Financeiro", linha: 6, motivo: "Digite um valor como 150,00." }]);
     expect(await importar(leitura.dados, usuarioId)).toEqual({ importados: 4, repetidos: 0 });
     expect(await importar(leitura.dados, usuarioId)).toEqual({ importados: 0, repetidos: 4 });
     // Receitas: 2 x 180,50 + 0,30. Despesas: 1.234,56.
@@ -77,13 +77,51 @@ describe("planilha", () => {
     const livro = new ExcelJS.Workbook();
     await livro.xlsx.load(await gerarPlanilha(ano, await listar(ano), await resumir(ano)));
 
-    const folha = livro.getWorksheet("Lançamentos")!;
-    expect(folha.getCell("A2").value).toEqual(new Date("2026-01-02T00:00:00Z"));
-    expect(folha.getCell("C3").value).toBe(180.5);
-    expect(folha.getCell("B3").type).toBe(ExcelJS.ValueType.String); // texto, não fórmula
+    // Uma aba por mês com movimento, na ordem do ano.
+    expect(livro.worksheets.map((f) => f.name)).toEqual(["Resumo", "Janeiro", "Dezembro"]);
+    const janeiro = livro.getWorksheet("Janeiro")!;
+    expect(janeiro.getCell("A2").value).toEqual(new Date("2026-01-02T00:00:00Z"));
+    const dezembro = livro.getWorksheet("Dezembro")!;
+    expect(dezembro.getCell("C2").value).toBe(180.5);
+    expect(dezembro.getCell("B2").type).toBe(ExcelJS.ValueType.String); // texto, não fórmula
+
+    const valor = (f: ExcelJS.Worksheet, c: string) => f.getCell(c).result ?? f.getCell(c).value;
+    // Saldo anterior, receitas, despesas, resultado e saldo de cada mês, encadeados.
+    expect(["H2", "H3", "H4", "H5", "H6"].map((c) => valor(janeiro, c))).toEqual([50, 0, 0.1, -0.1, 49.9]);
+    expect(["H2", "H3", "H4", "H5", "H6"].map((c) => valor(dezembro, c))).toEqual([49.9, 180.5, 0, 180.5, 230.4]);
+    expect(dezembro.getCell("H2").formula).toBe("'Janeiro'!H6");
+
     const resumo = livro.getWorksheet("Resumo")!;
-    const totais = ["B4", "B5", "B6", "B7", "B8"].map((c) => resumo.getCell(c).result ?? resumo.getCell(c).value);
-    expect(totais).toEqual([50, 180.5, 0.1, 180.4, 230.4]);
+    expect(["B4", "B5", "B6", "B7", "B8"].map((c) => valor(resumo, c))).toEqual([50, 180.5, 0.1, 180.4, 230.4]);
+    // Na tabela mês a mês, um mês sem movimento repete o saldo do anterior.
+    const linhaDoMes = (nome: string) => {
+      let achada: ExcelJS.Row | undefined;
+      resumo.eachRow((r) => {
+        const texto = r.getCell(1).text;
+        if (texto === nome) achada = r;
+      });
+      return [2, 3, 4, 5].map((c) => valor(resumo, achada!.getCell(c).address));
+    };
+    expect(linhaDoMes("Janeiro")).toEqual([0, 0.1, -0.1, 49.9]);
+    expect(linhaDoMes("Junho")).toEqual([0, 0, 0, 49.9]);
+    expect(linhaDoMes("Dezembro")).toEqual([180.5, 0, 180.5, 230.4]);
+  });
+
+  it("a planilha do mês tem o Resumo e a aba do mês", async () => {
+    await criar(base, usuarioId);
+    const livro = new ExcelJS.Workbook();
+    await livro.xlsx.load(await gerarPlanilha(dezembro, await listar(dezembro), await resumir(dezembro)));
+    expect(livro.worksheets.map((f) => f.name)).toEqual(["Resumo", "Dezembro"]);
+  });
+
+  it("a planilha do ano volta inteira, lendo todas as abas", async () => {
+    await criar(base, usuarioId);
+    await criar({ ...base, data: "2026-03-05" }, usuarioId);
+    await criar({ ...base, data: "2026-07-20", tipo: "despesa" }, usuarioId);
+    const leitura = await lerPlanilha(await gerarPlanilha(ano, await listar(ano), await resumir(ano)));
+    if (!leitura.ok) throw new Error(leitura.erro);
+    expect(leitura.ignoradas).toEqual([]);
+    expect(leitura.dados.map((d) => d.data)).toEqual(["2026-03-05", "2026-07-20", "2026-12-10"]);
   });
 
   it("o que sai pode voltar, mesmo com mais de 100 linhas", async () => {

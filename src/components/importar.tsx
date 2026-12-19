@@ -7,6 +7,8 @@ import { FALHA_DE_REDE } from "./avisos";
 import { Janela } from "./janela";
 
 const TAMANHO_MAXIMO = 3 * 1024 * 1024;
+/** Na planilha do ano, dizer só "linha 4" não basta: há uma linha 4 em cada mês. */
+const variasAbas = (ignoradas: { aba: string }[]) => new Set(ignoradas.map((i) => i.aba)).size > 1;
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 export function Importar() {
@@ -63,7 +65,9 @@ export function Importar() {
                     <p>{plural(resultado.ignoradas.length, "linha não entrou", "linhas não entraram")}:</p>
                     <ul>
                       {resultado.ignoradas.slice(0, 50).map((i) => (
-                        <li key={i.linha}>Linha {i.linha}: {i.motivo}</li>
+                        <li key={`${i.aba}-${i.linha}`}>
+                          {variasAbas(resultado.ignoradas) ? `${i.aba}, linha` : "Linha"} {i.linha}: {i.motivo}
+                        </li>
                       ))}
                     </ul>
                   </>

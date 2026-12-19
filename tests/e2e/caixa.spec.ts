@@ -59,16 +59,21 @@ test("lança, edita, gera a planilha e exclui", async ({ page }) => {
   await expect(linha).toContainText("− R$ 99,90");
 
   const espera = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Gerar planilha" }).click();
+  await page.getByRole("link", { name: "Gerar planilha do mês" }).click();
   const arquivo = await espera;
   expect(arquivo.suggestedFilename()).toBe(`uniautos-${mes}.xlsx`);
   const livro = new ExcelJS.Workbook();
   await livro.xlsx.load(new Uint8Array(await readFile(await arquivo.path())).buffer);
+  expect(livro.worksheets).toHaveLength(2); // Resumo e a aba do mês
   const valores: unknown[] = [];
-  livro.getWorksheet("Lançamentos")!.eachRow((r) => {
+  livro.worksheets[1]!.eachRow((r) => {
     if (r.getCell(2).value === nome) valores.push(r.getCell(3).value, r.getCell(4).value);
   });
   expect(valores).toEqual([99.9, "Despesa"]);
+
+  const esperaAno = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Gerar planilha do ano" }).click();
+  expect((await esperaAno).suggestedFilename()).toBe(`uniautos-${mes.slice(0, 4)}.xlsx`);
 
   await linha.getByRole("button", { name: /Excluir/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Excluir" }).click();
@@ -124,4 +129,40 @@ test("salvar com a sessão encerrada leva ao login", async ({ page, context }) =
   await context.clearCookies();
   await novo.getByRole("button", { name: "Salvar lançamento" }).click();
   await expect(page).toHaveURL(/\/entrar$/);
+});
+
+test("cadastra um usuário, que entra e depois perde o acesso", async ({ page, browser }) => {
+  const login = `func.${unico()}`;
+  const nome = `Funcionário ${login}`;
+  await entrar(page);
+  await page.getByRole("link", { name: "Usuários" }).click();
+  const cadastro = page.getByRole("region", { name: "Cadastrar usuário" });
+
+  await cadastro.getByLabel("Nome").fill(nome);
+  await cadastro.getByLabel("Login").fill("maria");
+  await cadastro.getByLabel("Senha", { exact: true }).fill("senha-do-func");
+  await cadastro.getByLabel("Repita a senha").fill("senha-do-func");
+  await cadastro.getByRole("button", { name: "Cadastrar usuário" }).click();
+  await expect(cadastro.getByText("Esse login já está em uso.")).toBeVisible();
+  await expect(cadastro.getByLabel("Nome")).toHaveValue(nome);
+
+  await cadastro.getByLabel("Login").fill(login);
+  await cadastro.getByLabel("Senha", { exact: true }).fill("senha-do-func");
+  await cadastro.getByLabel("Repita a senha").fill("senha-do-func");
+  await cadastro.getByRole("button", { name: "Cadastrar usuário" }).click();
+  await expect(cadastro.getByRole("status")).toContainText(`login ${login}`);
+  await expect(cadastro.getByLabel("Nome")).toHaveValue("");
+
+  const outro = await (await browser.newContext()).newPage();
+  await outro.goto("/entrar");
+  await outro.getByLabel("Login").fill(login);
+  await outro.getByLabel("Senha").fill("senha-do-func");
+  await outro.getByRole("button", { name: "Entrar" }).click();
+  await expect(outro.getByRole("heading", { name: "Novo lançamento" })).toBeVisible();
+
+  await page.getByRole("button", { name: `Remover ${nome}` }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remover" }).click();
+  await expect(page.getByText(`${nome} não tem mais acesso.`)).toBeVisible();
+  await outro.reload();
+  await expect(outro).toHaveURL(/\/entrar$/);
 });

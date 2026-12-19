@@ -32,3 +32,8 @@ export const usuarioAtual = cache(async (): Promise<Usuario | null> => {
 export async function exigirUsuario(): Promise<Usuario> {
   return (await usuarioAtual()) ?? redirect("/entrar");
 }
+
+/** O token deste aparelho, para manter esta sessão quando a senha muda. */
+export async function tokenAtual(): Promise<string> {
+  return (await cookies()).get(COOKIE)?.value ?? "";
+}

@@ -5,10 +5,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { errosPorCampo, regrasLancamento, type ErrosLancamento } from "@/lib/lancamento";
+import { avisosPorCampo, regrasCadastro, regrasTrocaDeSenha } from "@/lib/usuario";
 import { entrar } from "@/server/auth";
 import { atualizar, criar, excluir, importar } from "@/server/lancamentos";
 import { lerPlanilha, type LinhaIgnorada } from "@/server/ler-planilha";
-import { encerrarSessaoAtual, exigirUsuario, gravarCookie } from "@/server/sessao";
+import { encerrarSessaoAtual, exigirUsuario, gravarCookie, tokenAtual } from "@/server/sessao";
+import { cadastrarUsuario, removerUsuario, trocarSenha } from "@/server/usuarios";
 
 // Server Actions são endereços públicos: cada uma confere a sessão e valida o
 // que recebeu, sem confiar no que a tela já conferiu.
@@ -80,4 +82,58 @@ export async function acaoImportar(form: FormData): Promise<ResultadoImportar> {
   const resultado = await importar(leitura.dados, usuario.id);
   revalidatePath("/");
   return { ok: true, ...resultado, ignoradas: leitura.ignoradas };
+}
+
+// Usuários ------------------------------------------------------------------
+
+export type EstadoFormulario =
+  | { ok: true; mensagem: string }
+  | { ok: false; avisos: Record<string, string>; campos: Record<string, string> }
+  | null;
+
+/** Devolve o que foi digitado (menos senhas), para o formulário não se apagar no erro. */
+const camposDigitados = (form: FormData, nomes: string[]) =>
+  Object.fromEntries(nomes.map((n) => [n, String(form.get(n) ?? "").slice(0, 200)]));
+
+export async function acaoCadastrarUsuario(_: EstadoFormulario, form: FormData): Promise<EstadoFormulario> {
+  await exigirUsuario();
+  const campos = camposDigitados(form, ["nome", "login"]);
+  const lido = regrasCadastro.safeParse({
+    ...campos,
+    senha: String(form.get("senha") ?? ""),
+    confirmacao: String(form.get("confirmacao") ?? ""),
+  });
+  if (!lido.success) return { ok: false, avisos: avisosPorCampo(lido.error), campos };
+
+  const { nome, login, senha } = lido.data;
+  if ((await cadastrarUsuario(nome, login, senha)) === "login-existe") {
+    return { ok: false, avisos: { login: "Esse login já está em uso. Escolha outro." }, campos };
+  }
+  revalidatePath("/usuarios");
+  return { ok: true, mensagem: `${nome} pode entrar com o login ${login}.` };
+}
+
+export async function acaoTrocarSenha(_: EstadoFormulario, form: FormData): Promise<EstadoFormulario> {
+  const usuario = await exigirUsuario();
+  const lido = regrasTrocaDeSenha.safeParse({
+    atual: String(form.get("atual") ?? ""),
+    senha: String(form.get("senha") ?? ""),
+    confirmacao: String(form.get("confirmacao") ?? ""),
+  });
+  if (!lido.success) return { ok: false, avisos: avisosPorCampo(lido.error), campos: {} };
+
+  const resultado = await trocarSenha(usuario.id, lido.data.atual, lido.data.senha, await tokenAtual());
+  if (resultado === "senha-errada") {
+    return { ok: false, avisos: { atual: "Essa não é a sua senha atual." }, campos: {} };
+  }
+  return { ok: true, mensagem: "Senha trocada. Os outros aparelhos vão pedir a senha nova." };
+}
+
+export async function acaoRemoverUsuario(id: number): Promise<{ ok: boolean; mensagem: string }> {
+  const usuario = await exigirUsuario();
+  const alvo = z.number().int().positive().parse(id);
+  const resultado = await removerUsuario(alvo, usuario.id);
+  revalidatePath("/usuarios");
+  if (resultado === "proprio") return { ok: false, mensagem: "Você não pode remover o seu próprio acesso." };
+  return { ok: true, mensagem: resultado === "removido" ? "Acesso removido." : "Essa pessoa já tinha sido removida." };
 }

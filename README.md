@@ -15,7 +15,9 @@ npm run usuario:criar   # pergunta nome, login e senha
 npm run dev             # http://localhost:3000
 ```
 
-Para trocar uma senha, rode `npm run usuario:criar` de novo com o mesmo login.
+O primeiro usuário é criado pelo terminal. Depois disso, quem já entrou cadastra as outras pessoas, troca a própria senha e remove acessos na página **Usuários**. Não existe cadastro aberto na tela de login: todo usuário vê o caixa inteiro.
+
+Se alguém esquecer a senha, rode `npm run usuario:criar` de novo com o mesmo login para definir uma nova.
 
 ## Trazer os dados do sistema antigo
 
